@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>VoxelScan · Análisis de Radiografías Torácicas</title>
+    <!-- Google Fonts: Inter + Fallback -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <!-- html2pdf para reportes -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #eef2f5;
+            font-family: 'Inter', sans-serif;
+            color: #1f2a3e;
+            line-height: 1.5;
+            padding: 2rem 1rem;
+        }
+
+        /* Contenedor principal */
+        .app-container {
+            max-width: 950px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 2rem;
+            box-shadow: 0 20px 35px -12px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            transition: all 0.2s ease;
+        }
+
+        /* Header */
+        .brand-header {
+            background: linear-gradient(135deg, #0b3b5f 0%, #1c6e8f 100%);
+            padding: 1.8rem 2rem;
+            color: white;
+        }
+        .brand-header h1 {
+            font-weight: 600;
+            font-size: 1.8rem;
+            letter-spacing: -0.3px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .brand-header h1 span {
+            background: rgba(255,255,255,0.2);
+            padding: 5px 12px;
+            border-radius: 40px;
+            font-size: 0.9rem;
+            font-weight: 400;
+        }
+        .brand-header p {
+            font-size: 0.95rem;
+            opacity: 0.85;
+            margin-top: 8px;
+        }
+
+        /* Contenido */
+        .content {
+            padding: 2rem;
+        }
+
+        /* Zona de carga (dropzone) */
+        .upload-area {
+            background: #f9fbfd;
+            border: 2px dashed #cbdde6;
+            border-radius: 1.5rem;
+            padding: 2.5rem 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: 0.25s;
+            margin-bottom: 1.8rem;
+        }
+        .upload-area:hover {
+            border-color: #1c6e8f;
+            background: #f0f7fc;
+        }
+        .upload-icon {
+            font-size: 3.2rem;
+            margin-bottom: 0.75rem;
+        }
+        .upload-area h3 {
+            font-weight: 600;
+            font-size: 1.4rem;
+            margin-bottom: 0.4rem;
+            color: #1f2a3e;
+        }
+        .upload-area p {
+            color: #5b6e8c;
+            font-size: 0.9rem;
+        }
+        .btn-outline {
+            background: transparent;
+            border: 1.5px solid #1c6e8f;
+            padding: 0.6rem 1.8rem;
+            border-radius: 2rem;
+            font-weight: 500;
+            color: #1c6e8f;
+            margin-top: 1.2rem;
+            cursor: pointer;
+            transition: 0.2s;
+            font-size: 0.9rem;
+        }
+        .btn-outline:hover {
+            background: #1c6e8f;
+            color: white;
+        }
+        input[type="file"] {
+            display: none;
+        }
+        .preview-img {
+            margin-top: 1rem;
+            max-width: 100%;
+            max-height: 200px;
+            border-radius: 1rem;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            display: none;
+            object-fit: contain;
+            background: #f2f5f8;
+        }
+
+        /* Loader elegante */
+        .loader-section {
+            display: none;
+            background: #ffffff;
+            border-radius: 1.2rem;
+            padding: 1.8rem;
+            margin: 1rem 0;
+            text-align: center;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+            border: 1px solid #e2edf2;
+        }
+        .spinner {
+            display: inline-block;
+            width: 40px;
+            height: 40px;
+            border: 3px solid #e0eef4;
+            border-top-color: #1c6e8f;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .loader-text {
+            margin-top: 12px;
+            font-weight: 500;
+            color: #2c5a74;
+        }
+
+        /* Tarjeta de resultado */
+        .result-card {
+            display: none;
+            background: white;
+            border-radius: 1.5rem;
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.08);
+            overflow: hidden;
+            margin-top: 1.8rem;
+            border: 1px solid #e2edf2;
+        }
+        .result-header {
+            background: linear-gradient(105deg, #f0f9fe 0%, #ffffff 100%);
+            padding: 1.5rem;
+            border-bottom: 1px solid #e0edf4;
+        }
+        .diagnosis-title {
+            font-size: 1.9rem;
+            font-weight: 700;
+            letter-spacing: -0.3px;
+            color: #0f2b3b;
+        }
+        .confidence-badge {
+            background: #eaf4fc;
+            color: #1c6e8f;
+            padding: 0.25rem 1rem;
+            border-radius: 30px;
+            font-weight: 500;
+            font-size: 0.8rem;
+            display: inline-block;
+            margin-top: 10px;
+        }
+        .result-body {
+            padding: 1.5rem;
+        }
+        .info-block {
+            margin-bottom: 1.5rem;
+        }
+        .info-label {
+            font-weight: 600;
+            color: #3d627a;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+            letter-spacing: -0.2px;
+        }
+        .info-text {
+            font-size: 1rem;
+            color: #1f2a3e;
+            line-height: 1.5;
+        }
+        .reco-box {
+            background: #f1f9fe;
+            border-left: 5px solid #2c9b6e;
+            padding: 1rem 1.2rem;
+            border-radius: 1rem;
+            margin: 1rem 0;
+        }
+        .disclaimer {
+            background: #fff7e5;
+            border-radius: 1rem;
+            padding: 1rem;
+            font-size: 0.75rem;
+            color: #9e7a3e;
+            margin: 1rem 0;
+            border-left: 4px solid #e6b12e;
+        }
+        .action-bar {
+            padding: 1.2rem 1.5rem;
+            background: #fafcfd;
+            border-top: 1px solid #e2edf2;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            justify-content: center;
+        }
+        .btn-download, .btn-new {
+            border: none;
+            padding: 0.7rem 1.5rem;
+            border-radius: 2rem;
+            font-weight: 500;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .btn-download {
+            background: #1f2a3e;
+            color: white;
+        }
+        .btn-download:hover {
+            background: #0f1a2c;
+        }
+        .btn-new {
+            background: #eef2f7;
+            color: #2c5a74;
+        }
+        .btn-new:hover {
+            background: #e2e9f0;
+        }
+        .error-message {
+            background: #ffe9e9;
+            color: #bc3a2e;
+            padding: 12px;
+            border-radius: 1rem;
+            margin-top: 1rem;
+            text-align: center;
+            font-size: 0.85rem;
+        }
+        footer {
+            text-align: center;
+            padding: 1.2rem;
+            font-size: 0.7rem;
+            color: #99aec7;
+            background: white;
+            border-top: 1px solid #e9eef3;
+        }
+        @media (max-width: 650px) {
+            .content { padding: 1.5rem; }
+            .diagnosis-title { font-size: 1.5rem; }
+        }
+    </style>
+</head>
+<body>
+<div class="app-container">
+    <div class="brand-header">
+        <h1>🩻 VoxelScan <span>v2.0 · Torácico</span></h1>
+        <p>Análisis asistido por deep learning · 4 patologías + control de calidad</p>
+    </div>
+
+    <div class="content">
+        <!-- Zona de subida -->
+        <div id="dropZone" class="upload-area">
+            <div class="upload-icon">📂</div>
+            <h3>Sube la radiografía de tórax</h3>
+            <p>Formatos JPG o PNG · Máx 12 MB · Procesamiento 100% local vía API</p>
+            <button class="btn-outline" id="selectBtn">Seleccionar archivo</button>
+            <input type="file" id="fileInput" accept="image/png, image/jpeg, image/jpg">
+            <div id="fileNameDisplay" style="margin-top: 12px; font-weight: 500; font-size: 0.85rem; color: #2c5a74;"></div>
+            <img id="preview" class="preview-img" alt="Vista previa">
+        </div>
+
+        <!-- Loader -->
+        <div id="loaderArea" class="loader-section">
+            <div class="spinner"></div>
+            <div class="loader-text">Analizando imagen con IA médica...</div>
+            <div id="subLoaderMsg" style="font-size:0.8rem; color:#7f9cbb; margin-top:6px;"></div>
+        </div>
+
+        <!-- Tarjeta de resultados -->
+        <div id="resultCard" class="result-card">
+            <div class="result-header">
+                <div class="diagnosis-title" id="resDiagnosis">--</div>
+                <div class="confidence-badge" id="resConfidence">Confianza: --</div>
+            </div>
+            <div class="result-body" id="pdfContent">
+                <div class="info-block">
+                    <div class="info-label">📋 Hallazgo principal</div>
+                    <p class="info-text" id="resDesc">---</p>
+                </div>
+                <div class="reco-box">
+                    <div class="info-label">🩺 Recomendación</div>
+                    <p class="info-text" id="resReco">---</p>
+                </div>
+            </div>
+            <div class="disclaimer" id="disclaimerMsg">
+                ⚕️ <strong>Uso asistencial:</strong> Este análisis no sustituye el juicio clínico. Consulte siempre a un especialista.
+            </div>
+            <div class="action-bar">
+                <button class="btn-download" id="downloadPdfBtn">📄 Descargar informe (PDF)</button>
+                <button class="btn-new" id="resetBtn">🔄 Nueva radiografía</button>
+            </div>
+        </div>
+
+        <!-- Contenedor de errores globales -->
+        <div id="globalError" style="margin-top: 1rem;"></div>
+    </div>
+    <footer>
+        Datos no almacenados · análisis bajo demanda · confidencialidad garantizada
+    </footer>
+</div>
+
+<script>
+    // ---------- CONFIGURACIÓN ----------
+    // *** CAMBIA ESTA URL si tu backend corre en otro puerto o servidor remoto ***
+    const API_URL = "/predict";   // ← Ajustar según despliegue
+    
+    // Umbral de confianza para considerar imagen válida (medico)
+    const CONFIDENCE_THRESHOLD = 0.65;   // 65% → si el modelo duda demasiado, rechazamos como "no válida"
+    
+    // Clases finales del modelo (en el orden del softmax, igual que entrenamiento)
+    const MODEL_CLASSES = ['COVID-19', 'Normal', 'Pneumonia-Bacterial', 'Pneumonia-Viral'];
+    // Mapeo a nombres amigables para frontend (médico)
+    const UI_CLASS_MAP = {
+        'COVID-19': 'COVID-19',
+        'Normal': 'Sano (Normal)',
+        'Pneumonia-Bacterial': 'Neumonía bacteriana',
+        'Pneumonia-Viral': 'Neumonía viral'
+    };
+    
+    // Base de datos médica (descripciones y recomendaciones)
+    const MEDICAL_INFO = {
+        'COVID-19': {
+            desc: 'Patrón radiológico sugestivo de COVID-19: opacidades en vidrio esmerilado multifocales, predominio periférico y bilateral. Hallazgo compatible con infección activa.',
+            reco: 'Aísle al paciente y realice prueba PCR. Monitorizar saturación O₂. Considerar tomografía si hay deterioro clínico.'
+        },
+        'Normal': {
+            desc: 'La radiografía no evidencia consolidaciones, derrame pleural ni infiltrados anormales. Campos pulmonares limpios, silueta cardíaca normal.',
+            reco: 'Sin hallazgos de alarma. Si existen síntomas, se recomienda correlación clínica o seguimiento según criterio médico.'
+        },
+        'Pneumonia-Bacterial': {
+            desc: 'Patrón de consolidación lobar o segmentaria, típico de neumonía bacteriana. Se observa aumento de densidad con broncograma aéreo.',
+            reco: 'Valorar antibioterapia empírica. Control evolutivo en 48h. Hemocultivos y proteína C reactiva recomendados.'
+        },
+        'Pneumonia-Viral': {
+            desc: 'Patrón intersticial difuso, engrosamiento de septos y áreas de vidrio esmerilado. Compatible con neumonía viral (no COVID-19 específico).',
+            reco: 'Manejo sintomático, hidratación. Si persiste fiebre o disnea, realizar panel viral y seguimiento radiológico.'
+        },
+        'unknown': {
+            desc: 'La imagen no corresponde a una radiografía de tórax nítida o la calidad es insuficiente. El modelo no puede entregar un diagnóstico fiable.',
+            reco: 'Por favor, suba una imagen radiológica frontal de tórax bien iluminada y centrada. Si el problema persiste, contacte con soporte.'
+        }
+    };
+    
+    // Elementos DOM
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const selectBtn = document.getElementById('selectBtn');
+    const fileNameDisplay = document.getElementById('fileNameDisplay');
+    const previewImg = document.getElementById('preview');
+    const loaderArea = document.getElementById('loaderArea');
+    const resultCard = document.getElementById('resultCard');
+    const resDiagnosis = document.getElementById('resDiagnosis');
+    const resConfidence = document.getElementById('resConfidence');
+    const resDesc = document.getElementById('resDesc');
+    const resReco = document.getElementById('resReco');
+    const resetBtn = document.getElementById('resetBtn');
+    const downloadBtn = document.getElementById('downloadPdfBtn');
+    const globalErrorDiv = document.getElementById('globalError');
+    const subLoaderMsg = document.getElementById('subLoaderMsg');
+    
+    let currentPrediction = null;      // guardamos ultimo resultado para PDF
+    let currentImageBlob = null;       // opcional
+    
+    // ---------- HELPERS ----------
+    function showError(message) {
+        globalErrorDiv.innerHTML = `<div class="error-message">⚠️ ${message}</div>`;
+        setTimeout(() => {
+            globalErrorDiv.innerHTML = '';
+        }, 5000);
+    }
+    
+    function resetUI() {
+        resultCard.style.display = 'none';
+        dropZone.style.display = 'block';
+        loaderArea.style.display = 'none';
+        fileNameDisplay.innerText = '';
+        previewImg.style.display = 'none';
+        previewImg.src = '';
+        fileInput.value = '';
+        globalErrorDiv.innerHTML = '';
+        currentPrediction = null;
+    }
+    
+    // Preview local de la imagen
+    function previewImage(file) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            previewImg.src = e.target.result;
+            previewImg.style.display = 'block';
+        };
+        reader.readAsDataURL(file);
+    }
+    
+    //  ---------------------------------
+    //  COMUNICACIÓN CON BACKEND (FASTAPI)
+    //  ---------------------------------
+    async function sendImageToBackend(file) {
+        const formData = new FormData();
+        formData.append('file', file);
+        
+        // Simular mensajes secundarios (progreso frontend)
+        const steps = ["Enviando imagen...", "Modelo evaluando patrones...", "Generando informe..."];
+        let stepIndex = 0;
+        const interval = setInterval(() => {
+            if (subLoaderMsg) {
+                subLoaderMsg.innerText = steps[stepIndex % steps.length];
+                stepIndex++;
+            }
+        }, 1200);
+        
+        try {
+            const response = await fetch(API_URL, {
+                method: 'POST',
+                body: formData
+            });
+            clearInterval(interval);
+            if (!response.ok) {
+                const errText = await response.text();
+                throw new Error(`Error ${response.status}: ${errText.substring(0, 100)}`);
+            }
+            const data = await response.json();
+            // data esperado: { clase: string, probabilidades: {...} }
+            return data;
+        } catch (err) {
+            clearInterval(interval);
+            console.error("Backend error:", err);
+            throw new Error("No se pudo conectar con el servicio de IA. Verifica que el backend esté corriendo en " + API_URL);
+        }
+    }
+    
+    // Lógica principal
+    async function handleFile(file) {
+        if (!file) return;
+        // Validar tipo
+        if (!file.type.startsWith('image/')) {
+            showError("Formato no admitido. Selecciona JPG o PNG.");
+            return;
+        }
+        if (file.size > 12 * 1024 * 1024) {
+            showError("La imagen supera 12MB. Reduce el tamaño.");
+            return;
+        }
+        
+        // Mostrar preview y esconder zona
+        previewImage(file);
+        dropZone.style.display = 'none';
+        loaderArea.style.display = 'block';
+        subLoaderMsg.innerText = "Preparando imagen...";
+        
+        try {
+            // 1. Llamar al backend
+            const prediction = await sendImageToBackend(file);
+            const predictedClass = prediction.clase;      // ej: "COVID-19"
+            const probs = prediction.probabilidades;      // objeto con valores para cada clase del modelo
+            const maxProb = probs[predictedClass];
+            
+            // Decidir si la imagen es válida (confianza alta y clase dentro de las 4 esperadas)
+            const isValid = (maxProb >= CONFIDENCE_THRESHOLD && MODEL_CLASSES.includes(predictedClass));
+            
+            let displayClassKey = predictedClass;
+            let confidenceValue = maxProb;
+            let info = null;
+            
+            if (!isValid) {
+                // La imagen no es una radiografía fiable (confianza baja)
+                displayClassKey = 'unknown';
+                confidenceValue = maxProb;  // Mostramos la máxima, pero advertimos
+                info = MEDICAL_INFO['unknown'];
+            } else {
+                info = MEDICAL_INFO[predictedClass];
+                if (!info) info = MEDICAL_INFO['unknown'];
+            }
+            
+            // Construir datos para mostrar
+            const uiClassName = (displayClassKey === 'unknown') ? 'Resultado no concluyente' : UI_CLASS_MAP[displayClassKey] || displayClassKey;
+            const confidencePercent = (confidenceValue * 100).toFixed(1);
+            
+            // Guardar en variable global para PDF
+            currentPrediction = {
+                className: uiClassName,
+                confidence: confidencePercent,
+                description: info.desc,
+                recommendation: info.reco,
+                rawConfidence: confidenceValue,
+                isValid: isValid,
+                originalClass: predictedClass
+            };
+            
+            // Renderizar UI
+            resDiagnosis.innerText = uiClassName;
+            resConfidence.innerText = `Confianza diagnóstica: ${confidencePercent}%`;
+            resDesc.innerText = info.desc;
+            resReco.innerText = info.reco;
+            
+            // Ajuste de color/advertencia si no es válido
+            if (!isValid) {
+                resDiagnosis.style.color = "#bc6f25";
+                resConfidence.style.backgroundColor = "#fef1df";
+                resConfidence.style.color = "#aa6f20";
+                // Mostrar nota adicional
+                const extraNote = document.createElement('div');
+                extraNote.className = "error-message";
+                extraNote.style.marginTop = "10px";
+                extraNote.innerText = `⚠️ La imagen no alcanzó el umbral de calidad (${confidencePercent}% < ${CONFIDENCE_THRESHOLD*100}%). Asegúrese de subir una radiografía de tórax frontal.`;
+                const oldNote = document.getElementById('extraQualityNote');
+                if(oldNote) oldNote.remove();
+                extraNote.id = "extraQualityNote";
+                document.getElementById('pdfContent').prepend(extraNote);
+            } else {
+                const oldNote = document.getElementById('extraQualityNote');
+                if(oldNote) oldNote.remove();
+                resDiagnosis.style.color = "";
+            }
+            
+            // Mostrar resultado
+            loaderArea.style.display = 'none';
+            resultCard.style.display = 'block';
+            
+        } catch (err) {
+            loaderArea.style.display = 'none';
+            dropZone.style.display = 'block';
+            showError(err.message || "Error en la comunicación con el servidor de IA.");
+            console.error(err);
+        }
+    }
+    
+    // PDF GENERATION
+    function downloadPDF() {
+        if (!currentPrediction) {
+            showError("No hay resultado para exportar.");
+            return;
+        }
+        const element = document.getElementById('resultCard');
+        // Clon para no interferir con la vista
+        const cloneCard = element.cloneNode(true);
+        // Añadir pie de generación
+        const footerNote = document.createElement('div');
+        footerNote.style.fontSize = '10px';
+        footerNote.style.color = '#6c86a3';
+        footerNote.style.textAlign = 'center';
+        footerNote.style.marginTop = '15px';
+        footerNote.style.borderTop = '1px solid #ddd';
+        footerNote.style.paddingTop = '8px';
+        footerNote.innerText = `Informe generado por VoxelScan · ${new Date().toLocaleString()}`;
+        cloneCard.appendChild(footerNote);
+        
+        const opt = {
+            margin: [0.5, 0.5, 0.5, 0.5],
+            filename: `MediScan_${currentPrediction.className.replace(/\s/g, '_')}.pdf`,
+            image: { type: 'jpeg', quality: 0.95 },
+            html2canvas: { scale: 2, letterRendering: true },
+            jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }
+        };
+        html2pdf().set(opt).from(cloneCard).save();
+    }
+    
+    // ---------- EVENT LISTENERS ----------
+    selectBtn.addEventListener('click', () => fileInput.click());
+    
+    fileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+            const file = e.target.files[0];
+            fileNameDisplay.innerText = `📄 ${file.name}`;
+            handleFile(file);
+        }
+    });
+    
+    // Drag & drop sobre la zona
+    dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.style.backgroundColor = "#f0f7fc";
+    });
+    dropZone.addEventListener('dragleave', () => {
+        dropZone.style.backgroundColor = "";
+    });
+    dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.style.backgroundColor = "";
+        const file = e.dataTransfer.files[0];
+        if (file && file.type.startsWith('image/')) {
+            fileNameDisplay.innerText = `📂 ${file.name}`;
+            handleFile(file);
+        } else {
+            showError("Arrastra una imagen válida (JPG/PNG)");
+        }
+    });
+    
+    resetBtn.addEventListener('click', () => {
+        resetUI();
+        // limpiar posibles errores residuales
+        const note = document.getElementById('extraQualityNote');
+        if(note) note.remove();
+    });
+    
+    downloadBtn.addEventListener('click', downloadPDF);
+    
+    // Pequeño helper: si alguien hace clic en dropzone (sin botón) también abre
+    dropZone.addEventListener('click', (e) => {
+        if(e.target === dropZone || e.target.classList.contains('upload-icon') || e.target.tagName === 'H3' || e.target.tagName === 'P') {
+            fileInput.click();
+        }
+    });
+    
+    // validación inicial: verificar conectividad al backend (opcional, modo silencioso)
+    window.addEventListener('load', () => {
+        // Solo un check rápido de disponibilidad (no obligatorio)
+        console.log("Frontend listo, esperando archivos.");
+    });
+</script>
+</body>
+</html>

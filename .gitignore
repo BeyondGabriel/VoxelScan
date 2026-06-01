@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+.Python
+env/
+venv/
+ENV/
+.venv
+*.egg-info/
+dist/
+build/
+
+# Entornos virtuales
+venv/
+.venv
+
+# Archivos de sistema
+.DS_Store
+Thumbs.db
+
+# Opcional: excluir el modelo si pesa mucho (pero lo subiremos)
+# model_web.pt
